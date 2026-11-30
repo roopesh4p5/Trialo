@@ -463,243 +463,228 @@ export default function AnalysisResultsPage() {
           <div className="lg:col-span-7 space-y-4">
             {analysis.status === 'completed' && (
               <>
-                {/* Filter & Sort Controls */}
-                <div
-                  className="rounded-lg border p-3 flex flex-wrap items-center gap-2"
+                {/* Unified Filter & Findings Card */}
+                <section
+                  className="rounded-lg border overflow-hidden"
                   style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
                 >
-                  <div className="flex items-center gap-1">
-                    {(
-                      [
-                        { key: 'all', label: 'All' },
-                        { key: 'missing_part', label: 'Missing parts' },
-                        { key: 'issue', label: 'Issues' },
-                      ] as const
-                    ).map((tab) => {
-                      const active = groupFilter === tab.key;
-                      return (
-                        <button
-                          key={tab.key}
-                          type="button"
-                          onClick={() => {
-                            setGroupFilter(tab.key);
-                            setPage(1);
-                          }}
-                          className="rounded px-2.5 py-1 text-xs font-semibold cursor-pointer border"
-                          style={
-                            active
-                              ? {
-                                  backgroundColor: 'var(--brand-primary)',
-                                  borderColor: 'var(--brand-primary)',
-                                  color: '#FFFFFF',
-                                }
-                              : {
-                                  backgroundColor: 'var(--surface)',
-                                  borderColor: 'var(--border-strong)',
-                                  color: 'var(--text)',
-                                }
-                          }
-                        >
-                          {tab.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <select
-                    value={severityFilter}
-                    onChange={(e) => {
-                      setSeverityFilter(e.target.value as 'all' | Severity);
-                      setPage(1);
-                    }}
-                    aria-label="Filter by severity"
-                    className="rounded border px-2 py-1 text-xs"
-                    style={{
-                      backgroundColor: 'var(--surface)',
-                      borderColor: 'var(--border-strong)',
-                    }}
-                  >
-                    <option value="all">All Severities</option>
-                    <option value="critical">Critical</option>
-                    <option value="major">Major</option>
-                    <option value="minor">Minor</option>
-                  </select>
-
-                  <select
-                    value={statusFilter}
-                    onChange={(e) => {
-                      setStatusFilter(e.target.value as 'all' | FindingStatus);
-                      setPage(1);
-                    }}
-                    aria-label="Filter by finding status"
-                    className="rounded border px-2 py-1 text-xs"
-                    style={{
-                      backgroundColor: 'var(--surface)',
-                      borderColor: 'var(--border-strong)',
-                    }}
-                  >
-                    <option value="all">All Statuses</option>
-                    <option value="open">Open</option>
-                    <option value="resolved">Resolved</option>
-                    <option value="not_applicable">Not applicable</option>
-                    <option value="dismissed">Dismissed</option>
-                  </select>
-
-                  <select
-                    value={sortBy}
-                    onChange={(e) => {
-                      setSortBy(e.target.value as 'severity' | 'page');
-                      setPage(1);
-                    }}
-                    aria-label="Sort findings"
-                    className="rounded border px-2 py-1 text-xs ml-auto"
-                    style={{
-                      backgroundColor: 'var(--surface)',
-                      borderColor: 'var(--border-strong)',
-                    }}
-                  >
-                    <option value="severity">Sort: Severity</option>
-                    <option value="page">Sort: Page</option>
-                  </select>
-                </div>
-
-                {/* Findings List */}
-                {isFindingsLoading ? (
                   <div
-                    className="rounded-lg border p-8 text-center text-xs"
-                    style={{
-                      backgroundColor: 'var(--surface)',
-                      borderColor: 'var(--border)',
-                      color: 'var(--text-muted)',
-                    }}
+                    className="px-4 py-3 border-b flex flex-wrap items-center gap-2"
+                    style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
                   >
-                    Loading findings...
-                  </div>
-                ) : findings.length === 0 ? (
-                  <div
-                    className="rounded-lg border p-6 text-xs space-y-2"
-                    style={{
-                      backgroundColor: hasActiveFilters
-                        ? 'var(--surface)'
-                        : 'var(--ok-bg)',
-                      borderColor: hasActiveFilters
-                        ? 'var(--border)'
-                        : 'var(--ok-bd)',
-                      color: hasActiveFilters ? 'var(--text-2)' : 'var(--ok-text)',
-                    }}
-                  >
-                    <div className="flex items-center gap-2 font-bold text-sm">
-                      <CheckCircleIcon className="w-4 h-4 shrink-0" />
-                      <span>
-                        {hasActiveFilters
-                          ? 'No findings match the selected filters.'
-                          : 'No gaps were found against the rules applied.'}
-                      </span>
+                    <div className="flex items-center gap-1">
+                      {(
+                        [
+                          { key: 'all', label: 'All' },
+                          { key: 'missing_part', label: 'Missing parts' },
+                          { key: 'issue', label: 'Issues' },
+                        ] as const
+                      ).map((tab) => {
+                        const active = groupFilter === tab.key;
+                        return (
+                          <button
+                            key={tab.key}
+                            type="button"
+                            onClick={() => {
+                              setGroupFilter(tab.key);
+                              setPage(1);
+                            }}
+                            className="rounded px-2.5 py-1 text-xs font-semibold cursor-pointer border"
+                            style={
+                              active
+                                ? {
+                                    backgroundColor: 'var(--brand-primary)',
+                                    borderColor: 'var(--brand-primary)',
+                                    color: '#FFFFFF',
+                                  }
+                                : {
+                                    backgroundColor: 'var(--surface)',
+                                    borderColor: 'var(--border-strong)',
+                                    color: 'var(--text)',
+                                  }
+                            }
+                          >
+                            {tab.label}
+                          </button>
+                        );
+                      })}
                     </div>
-                    {!hasActiveFilters && analysis.rule_assessments.length > 0 && (
-                      <p>
-                        All {analysis.rule_assessments.length} configured rule(s) were checked. Expand the rule assessment section below to review each rule outcome.
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {findings.map((f) => {
-                      const isSelected = activeFindingId === f.id;
-                      const citationText = f.citation || f.rule.citation;
-                      return (
-                        <article
-                          key={f.id}
-                          className="rounded-lg border p-4 space-y-2.5 transition-colors"
-                          style={{
-                            backgroundColor: 'var(--surface)',
-                            borderColor: isSelected
-                              ? 'var(--brand-primary)'
-                              : 'var(--border)',
-                            boxShadow: isSelected
-                              ? '0 0 0 2px rgba(15, 118, 110, 0.14)'
-                              : undefined,
-                          }}
-                        >
-                          <div className="flex flex-wrap items-start justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <SeverityBadge severity={f.severity} />
-                              <FindingGroupBadge group={f.group} />
-                              <FindingStatusBadge status={f.status} />
-                              {f.is_new && (
-                                <span
-                                  className="inline-block rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
-                                  style={{ backgroundColor: 'var(--ai)' }}
-                                >
-                                  New
-                                </span>
-                              )}
-                              <span
-                                className="inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold"
-                                style={{
-                                  backgroundColor: 'var(--ai-bg)',
-                                  color: 'var(--ai-text)',
-                                  borderColor: 'var(--ai-bd)',
-                                }}
-                              >
-                                AI Advisory
-                              </span>
-                            </div>
 
-                            {f.pages.length > 0 && (
-                              <div className="flex flex-wrap items-center gap-1">
-                                {f.pages.map((p) => (
-                                  <button
-                                    key={p}
-                                    type="button"
-                                    onClick={() => handleJumpToPage(f.id, p)}
-                                    className="rounded border px-2 py-0.5 font-mono text-[11px] font-semibold cursor-pointer"
+                    <select
+                      value={severityFilter}
+                      onChange={(e) => {
+                        setSeverityFilter(e.target.value as 'all' | Severity);
+                        setPage(1);
+                      }}
+                      aria-label="Filter by severity"
+                      className="rounded border pl-2.5 pr-8 py-1 text-xs"
+                      style={{
+                        backgroundColor: 'var(--surface)',
+                        borderColor: 'var(--border-strong)',
+                      }}
+                    >
+                      <option value="all">All Severities</option>
+                      <option value="critical">Critical</option>
+                      <option value="major">Major</option>
+                      <option value="minor">Minor</option>
+                    </select>
+
+                    <select
+                      value={statusFilter}
+                      onChange={(e) => {
+                        setStatusFilter(e.target.value as 'all' | FindingStatus);
+                        setPage(1);
+                      }}
+                      aria-label="Filter by finding status"
+                      className="rounded border pl-2.5 pr-8 py-1 text-xs"
+                      style={{
+                        backgroundColor: 'var(--surface)',
+                        borderColor: 'var(--border-strong)',
+                      }}
+                    >
+                      <option value="all">All Statuses</option>
+                      <option value="open">Open</option>
+                      <option value="resolved">Resolved</option>
+                      <option value="not_applicable">Not applicable</option>
+                      <option value="dismissed">Dismissed</option>
+                    </select>
+
+                    <select
+                      value={sortBy}
+                      onChange={(e) => {
+                        setSortBy(e.target.value as 'severity' | 'page');
+                        setPage(1);
+                      }}
+                      aria-label="Sort findings"
+                      className="rounded border pl-2.5 pr-8 py-1 text-xs ml-auto"
+                      style={{
+                        backgroundColor: 'var(--surface)',
+                        borderColor: 'var(--border-strong)',
+                      }}
+                    >
+                      <option value="severity">Sort: Severity</option>
+                      <option value="page">Sort: Page</option>
+                    </select>
+                  </div>
+
+                  {/* Findings List */}
+                  {isFindingsLoading ? (
+                    <div className="p-8 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
+                      Loading findings...
+                    </div>
+                  ) : findings.length === 0 ? (
+                    <div
+                      className="p-6 text-xs space-y-2"
+                      style={{
+                        backgroundColor: hasActiveFilters ? 'var(--surface)' : 'var(--ok-bg)',
+                        color: hasActiveFilters ? 'var(--text-2)' : 'var(--ok-text)',
+                      }}
+                    >
+                      <div className="flex items-center gap-2 font-bold text-sm">
+                        <CheckCircleIcon className="w-4 h-4 shrink-0" />
+                        <span>
+                          {hasActiveFilters
+                            ? 'No findings match the selected filters.'
+                            : 'No gaps were found against the rules applied.'}
+                        </span>
+                      </div>
+                      {!hasActiveFilters && analysis.rule_assessments.length > 0 && (
+                        <p>
+                          All {analysis.rule_assessments.length} configured rule(s) were checked. Expand the rule assessment section below to review each rule outcome.
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      <div className="divide-y" style={{ borderColor: 'var(--border)' }}>
+                        {findings.map((f) => {
+                          const isSelected = activeFindingId === f.id;
+                          const citationText = f.citation || f.rule.citation;
+                          return (
+                            <article
+                              key={f.id}
+                              className="p-4 space-y-2.5 transition-colors"
+                              style={{
+                                backgroundColor: isSelected ? 'var(--brand-soft)' : 'var(--surface)',
+                                boxShadow: isSelected ? 'inset 3px 0 0 var(--brand-primary)' : undefined,
+                              }}
+                            >
+                              <div className="flex flex-wrap items-start justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <SeverityBadge severity={f.severity} />
+                                  <FindingGroupBadge group={f.group} />
+                                  <FindingStatusBadge status={f.status} />
+                                  {f.is_new && (
+                                    <span
+                                      className="inline-block rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
+                                      style={{ backgroundColor: 'var(--ai)' }}
+                                    >
+                                      New
+                                    </span>
+                                  )}
+                                  <span
+                                    className="inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold"
                                     style={{
-                                      backgroundColor: 'var(--brand-soft)',
-                                      borderColor: 'var(--brand-tint)',
-                                      color: 'var(--brand-primary)',
+                                      backgroundColor: 'var(--ai-bg)',
+                                      color: 'var(--ai-text)',
+                                      borderColor: 'var(--ai-bd)',
                                     }}
                                   >
-                                    p. {p}
-                                  </button>
-                                ))}
+                                    AI Advisory
+                                  </span>
+                                </div>
+
+                                {f.pages.length > 0 && (
+                                  <div className="flex flex-wrap items-center gap-1">
+                                    {f.pages.map((p) => (
+                                      <button
+                                        key={p}
+                                        type="button"
+                                        onClick={() => handleJumpToPage(f.id, p)}
+                                        className="rounded border px-2 py-0.5 font-mono text-[11px] font-semibold cursor-pointer"
+                                        style={{
+                                          backgroundColor: 'var(--brand-soft)',
+                                          borderColor: 'var(--brand-tint)',
+                                          color: 'var(--brand-primary)',
+                                        }}
+                                      >
+                                        p. {p}
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
                               </div>
-                            )}
-                          </div>
 
-                          <h3 className="text-sm font-bold">{f.title}</h3>
-                          <p className="text-xs leading-relaxed" style={{ color: 'var(--text-2)' }}>
-                            {f.explanation}
-                          </p>
+                              <h3 className="text-sm font-bold">{f.title}</h3>
+                              <p className="text-xs leading-relaxed" style={{ color: 'var(--text-2)' }}>
+                                {f.explanation}
+                              </p>
 
-                          <div
-                            className="rounded border p-2.5 text-[11.5px] space-y-1"
-                            style={{
-                              backgroundColor: 'var(--surface-2)',
-                              borderColor: 'var(--border)',
-                            }}
-                          >
-                            <div>
-                              <strong>Rule:</strong> {f.rule.name}
-                              {citationText && (
-                                <>
-                                  {' '}
-                                  • <strong>Citation:</strong> {citationText}
-                                </>
-                              )}
-                            </div>
-                            <div>
-                              <strong>Suggested action:</strong> {f.suggested_action}
-                            </div>
-                          </div>
-                        </article>
-                      );
-                    })}
+                              <div
+                                className="rounded border p-2.5 text-[11.5px] space-y-1"
+                                style={{
+                                  backgroundColor: 'var(--surface-2)',
+                                  borderColor: 'var(--border)',
+                                }}
+                              >
+                                <div>
+                                  <strong>Rule:</strong> {f.rule.name}
+                                  {citationText && (
+                                    <>
+                                      {' '}
+                                      • <strong>Citation:</strong> {citationText}
+                                    </>
+                                  )}
+                                </div>
+                                <div>
+                                  <strong>Suggested action:</strong> {f.suggested_action}
+                                </div>
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
 
-                    <div
-                      className="rounded-lg border overflow-hidden"
-                      style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
-                    >
                       <Pagination
                         page={page}
                         pageSize={pageSize}
@@ -711,9 +696,9 @@ export default function AnalysisResultsPage() {
                         }}
                         itemLabel="findings"
                       />
-                    </div>
-                  </div>
-                )}
+                    </>
+                  )}
+                </section>
 
                 {/* Rules Not Assessed (highlighted per FR-CRO-06) */}
                 {unassessedRules.length > 0 && (

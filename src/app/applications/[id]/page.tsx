@@ -15,7 +15,17 @@ import {
   formatUtcDateTime,
 } from '@/components/ui/StatusBadges';
 import { Pagination } from '@/components/ui/Pagination';
-import { XIcon } from '@/components/ui/Icons';
+import {
+  AlertCircleIcon,
+  ClipboardListIcon,
+  ClockIcon,
+  EyeIcon,
+  LoaderIcon,
+  PlayIcon,
+  RotateCcwIcon,
+  UploadIcon,
+  XIcon,
+} from '@/components/ui/Icons';
 import { ApiError } from '@/lib/api';
 import {
   fetchDocumentFileBlob,
@@ -26,7 +36,7 @@ import {
 import type { ApplicationDetail, ApplicationItemOut } from '@/types/api';
 
 const MAX_CLIENT_BYTES = 20 * 1024 * 1024;
-const ACTIVITY_PAGE_SIZE = 5;
+const ACTIVITY_BATCH_SIZE = 8;
 
 function formatActivityAction(action: string): string {
   const known: Record<string, string> = {
@@ -70,7 +80,9 @@ export default function ApplicationWorkspacePage() {
   const [startingAnalysisItemId, setStartingAnalysisItemId] = useState<string | null>(null);
   const [checklistPage, setChecklistPage] = useState(1);
   const [checklistPageSize, setChecklistPageSize] = useState(10);
-  const [activityPage, setActivityPage] = useState(1);
+  const [showActivityModal, setShowActivityModal] = useState(false);
+  const [visibleActivityCount, setVisibleActivityCount] = useState(ACTIVITY_BATCH_SIZE);
+  const [loadingMoreActivity, setLoadingMoreActivity] = useState(false);
 
   // Authenticated PDF Viewer Modal
   const [pdfViewer, setPdfViewer] = useState<{
@@ -377,12 +389,29 @@ export default function ApplicationWorkspacePage() {
     safeChecklistPage * checklistPageSize
   );
 
-  const activityTotalPages = Math.max(1, Math.ceil(app.recent_activity.length / ACTIVITY_PAGE_SIZE));
-  const safeActivityPage = Math.min(activityPage, activityTotalPages);
-  const pagedActivities = app.recent_activity.slice(
-    (safeActivityPage - 1) * ACTIVITY_PAGE_SIZE,
-    safeActivityPage * ACTIVITY_PAGE_SIZE
-  );
+  const visibleActivities = app.recent_activity.slice(0, visibleActivityCount);
+  const hasMoreActivities = visibleActivityCount < app.recent_activity.length;
+
+  const openActivityModal = () => {
+    setVisibleActivityCount(ACTIVITY_BATCH_SIZE);
+    setLoadingMoreActivity(false);
+    setShowActivityModal(true);
+    void loadWorkspace();
+  };
+
+  const handleActivityScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    if (!hasMoreActivities || loadingMoreActivity) return;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 48) {
+      setLoadingMoreActivity(true);
+      setTimeout(() => {
+        setVisibleActivityCount((prev) =>
+          Math.min(app.recent_activity.length, prev + ACTIVITY_BATCH_SIZE)
+        );
+        setLoadingMoreActivity(false);
+      }, 150);
+    }
+  };
 
   const isArchived = app.status === 'archived';
 
@@ -430,13 +459,38 @@ export default function ApplicationWorkspacePage() {
               </p>
             </div>
 
-            <div className="text-right">
-              <div className="text-[11px] font-semibold uppercase" style={{ color: 'var(--text-muted)' }}>
-                Open Findings
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="text-right">
+                <div className="text-[11px] font-semibold uppercase" style={{ color: 'var(--text-muted)' }}>
+                  Open Findings
+                </div>
+                <div className="mt-1">
+                  <SeveritySummaryPills counts={app.open_findings} />
+                </div>
               </div>
-              <div className="mt-1">
-                <SeveritySummaryPills counts={app.open_findings} />
-              </div>
+
+              <button
+                type="button"
+                onClick={openActivityModal}
+                className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-xs font-semibold cursor-pointer transition-colors hover:bg-slate-50"
+                style={{
+                  backgroundColor: 'var(--surface)',
+                  borderColor: 'var(--border-strong)',
+                  color: 'var(--text)',
+                }}
+              >
+                <ClockIcon className="w-3.5 h-3.5" />
+                <span>Recent Activity</span>
+                <span
+                  className="rounded-full px-1.5 py-0.5 text-[10px] font-mono font-semibold"
+                  style={{
+                    backgroundColor: 'var(--surface-2)',
+                    color: 'var(--text-2)',
+                  }}
+                >
+                  {app.recent_activity.length}
+                </span>
+              </button>
             </div>
           </div>
 
@@ -528,303 +582,356 @@ export default function ApplicationWorkspacePage() {
           </div>
         )}
 
-        {/* Checklist Table + Recent Activity Split */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          {/* Checklist */}
-          <section
-            className="xl:col-span-9 rounded-lg border overflow-hidden"
-            style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+        {/* Full-Width Document Checklist Table */}
+        <section
+          className="rounded-lg border overflow-hidden"
+          style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+        >
+          <div
+            className="px-4 py-3 border-b flex items-center justify-between"
+            style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
           >
-            <div
-              className="px-4 py-3 border-b flex items-center justify-between"
-              style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
-            >
-              <h3 className="text-sm font-bold">Document Checklist ({sortedItems.length} items)</h3>
-            </div>
+            <h3 className="text-sm font-bold">Document Checklist ({sortedItems.length} items)</h3>
+          </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr
-                    className="border-b"
-                    style={{
-                      backgroundColor: 'var(--surface-2)',
-                      borderColor: 'var(--border)',
-                      color: 'var(--text-2)',
-                    }}
-                  >
-                    <th className="py-2.5 px-3 font-semibold w-10">#</th>
-                    <th className="py-2.5 px-3 font-semibold">Document</th>
-                    <th className="py-2.5 px-3 font-semibold">Level</th>
-                    <th className="py-2.5 px-3 font-semibold">Status</th>
-                    <th className="py-2.5 px-3 font-semibold">Current Version</th>
-                    <th className="py-2.5 px-3 font-semibold">Findings</th>
-                    <th className="py-2.5 px-3 font-semibold text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y" style={{ borderColor: 'var(--border)' }}>
-                  {pagedItems.map((item) => {
-                    const uploadDisabled =
-                      !canUploadRole || isArchived || item.status === 'in_review';
-                    return (
-                      <tr key={item.id}>
-                        <td className="py-3 px-3 font-mono" style={{ color: 'var(--text-muted)' }}>
-                          {item.display_order}
-                        </td>
-                        <td className="py-3 px-3">
-                          <div className="font-semibold">
-                            {item.document_name}
-                            {item.label && (
-                              <span
-                                className="ml-2 font-normal text-[11px]"
-                                style={{ color: 'var(--text-2)' }}
-                              >
-                                ({item.label})
-                              </span>
-                            )}
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr
+                  className="border-b"
+                  style={{
+                    backgroundColor: 'var(--surface-2)',
+                    borderColor: 'var(--border)',
+                    color: 'var(--text-2)',
+                  }}
+                >
+                  <th className="py-2.5 px-3 font-semibold w-10">#</th>
+                  <th className="py-2.5 px-3 font-semibold">Document</th>
+                  <th className="py-2.5 px-3 font-semibold">Level</th>
+                  <th className="py-2.5 px-3 font-semibold">Status</th>
+                  <th className="py-2.5 px-3 font-semibold">Current Version</th>
+                  <th className="py-2.5 px-3 font-semibold">Findings</th>
+                  <th className="py-2.5 px-3 font-semibold text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y" style={{ borderColor: 'var(--border)' }}>
+                {pagedItems.map((item) => {
+                  const uploadDisabled =
+                    !canUploadRole || isArchived || item.status === 'in_review';
+                  const isAnalysing =
+                    item.status === 'analysing' || startingAnalysisItemId === item.id;
+                  const analysisLabel =
+                    item.status === 'analysing'
+                      ? 'Analysing...'
+                      : startingAnalysisItemId === item.id
+                      ? 'Starting...'
+                      : item.status === 'analysis_failed'
+                      ? 'Retry Analysis'
+                      : item.latest_analysis_id
+                      ? 'Re-run Analysis'
+                      : 'Run Analysis';
+                  const uploadLabel = item.current_version
+                    ? `Upload v${item.current_version.version_number + 1}`
+                    : 'Upload PDF';
+                  const uploadTitle =
+                    item.status === 'in_review'
+                      ? 'Upload is locked while the item is in review'
+                      : isArchived
+                      ? 'Archived applications are read-only'
+                      : uploadLabel;
+
+                  return (
+                    <tr key={item.id}>
+                      <td className="py-3 px-3 font-mono" style={{ color: 'var(--text-muted)' }}>
+                        {item.display_order}
+                      </td>
+                      <td className="py-3 px-3">
+                        <div className="font-semibold">
+                          {item.document_name}
+                          {item.label && (
+                            <span
+                              className="ml-2 font-normal text-[11px]"
+                              style={{ color: 'var(--text-2)' }}
+                            >
+                              ({item.label})
+                            </span>
+                          )}
+                        </div>
+                        {item.condition && (
+                          <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                            Condition: {item.condition}
                           </div>
-                          {item.condition && (
-                            <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                              Condition: {item.condition}
-                            </div>
-                          )}
-                          {item.not_applicable_reason && (
-                            <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                              N/A reason: {item.not_applicable_reason}
-                            </div>
-                          )}
-                          {item.guidance && (
+                        )}
+                        {item.not_applicable_reason && (
+                          <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                            N/A reason: {item.not_applicable_reason}
+                          </div>
+                        )}
+                        {item.guidance && (
+                          <button
+                            type="button"
+                            onClick={() => setGuidanceItem(item)}
+                            className="mt-1 text-[11px] font-semibold hover:underline cursor-pointer"
+                            style={{ color: 'var(--brand-primary)' }}
+                          >
+                            View guidance
+                          </button>
+                        )}
+                      </td>
+                      <td className="py-3 px-3">
+                        <RequirementBadge level={item.requirement_level} />
+                      </td>
+                      <td className="py-3 px-3">
+                        <ItemStatusBadge status={item.status} />
+                      </td>
+                      <td className="py-3 px-3">
+                        {item.current_version ? (
+                          <div>
                             <button
                               type="button"
-                              onClick={() => setGuidanceItem(item)}
-                              className="mt-1 text-[11px] font-semibold hover:underline cursor-pointer"
+                              onClick={() => void openPdfViewer(item)}
+                              className="font-mono font-semibold hover:underline cursor-pointer"
                               style={{ color: 'var(--brand-primary)' }}
                             >
-                              View guidance
+                              v{item.current_version.version_number}
+                            </button>
+                            <div
+                              className="text-[11px] truncate max-w-[220px]"
+                              title={item.current_version.file_name}
+                              style={{ color: 'var(--text-muted)' }}
+                            >
+                              {item.current_version.file_name}
+                            </div>
+                          </div>
+                        ) : (
+                          <span style={{ color: 'var(--text-muted)' }}>—</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3">
+                        <SeveritySummaryPills counts={item.open_findings} />
+                      </td>
+                      <td className="py-3 px-3 text-right">
+                        <div className="inline-flex items-center justify-end gap-1.5 flex-nowrap">
+                          {item.latest_analysis_id && item.status !== 'analysing' && (
+                            <Link
+                              href={`/analyses/${item.latest_analysis_id}`}
+                              title={
+                                item.status === 'analysis_failed' ? 'View Error' : 'View Results'
+                              }
+                              aria-label={
+                                item.status === 'analysis_failed' ? 'View Error' : 'View Results'
+                              }
+                              className="inline-flex items-center justify-center h-8 w-8 rounded-md border transition-colors hover:opacity-90"
+                              style={
+                                item.status === 'analysis_failed'
+                                  ? {
+                                      backgroundColor: 'var(--crit-bg)',
+                                      borderColor: 'var(--crit-bd)',
+                                      color: 'var(--crit-text)',
+                                    }
+                                  : {
+                                      backgroundColor: 'var(--brand-soft)',
+                                      borderColor: 'var(--brand-tint)',
+                                      color: 'var(--brand-primary)',
+                                    }
+                              }
+                            >
+                              {item.status === 'analysis_failed' ? (
+                                <AlertCircleIcon className="w-4 h-4" />
+                              ) : (
+                                <ClipboardListIcon className="w-4 h-4" />
+                              )}
+                            </Link>
+                          )}
+                          {canUploadRole &&
+                            item.current_version &&
+                            !isArchived &&
+                            item.status !== 'in_review' && (
+                              <button
+                                type="button"
+                                disabled={isAnalysing}
+                                onClick={() => void handleRunAnalysis(item)}
+                                title={analysisLabel}
+                                aria-label={analysisLabel}
+                                className="inline-flex items-center justify-center h-8 w-8 rounded-md border cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors hover:bg-slate-50"
+                                style={
+                                  item.status === 'analysis_failed'
+                                    ? {
+                                        backgroundColor: 'var(--crit-bg)',
+                                        borderColor: 'var(--crit-bd)',
+                                        color: 'var(--crit-text)',
+                                      }
+                                    : {
+                                        backgroundColor: 'var(--surface)',
+                                        borderColor: 'var(--brand-primary)',
+                                        color: 'var(--brand-primary)',
+                                      }
+                                }
+                              >
+                                {isAnalysing ? (
+                                  <LoaderIcon className="w-4 h-4 animate-spin" />
+                                ) : item.status === 'analysis_failed' ||
+                                  item.latest_analysis_id ? (
+                                  <RotateCcwIcon className="w-4 h-4" />
+                                ) : (
+                                  <PlayIcon className="w-4 h-4" />
+                                )}
+                              </button>
+                            )}
+                          {item.current_version && (
+                            <button
+                              type="button"
+                              onClick={() => void openPdfViewer(item)}
+                              title="View PDF"
+                              aria-label="View PDF"
+                              className="inline-flex items-center justify-center h-8 w-8 rounded-md border cursor-pointer transition-colors hover:bg-slate-50"
+                              style={{
+                                backgroundColor: 'var(--surface)',
+                                borderColor: 'var(--border-strong)',
+                                color: 'var(--text-2)',
+                              }}
+                            >
+                              <EyeIcon className="w-4 h-4" />
                             </button>
                           )}
-                        </td>
-                        <td className="py-3 px-3">
-                          <RequirementBadge level={item.requirement_level} />
-                        </td>
-                        <td className="py-3 px-3">
-                          <ItemStatusBadge status={item.status} />
-                        </td>
-                        <td className="py-3 px-3">
-                          {item.current_version ? (
-                            <div>
-                              <button
-                                type="button"
-                                onClick={() => void openPdfViewer(item)}
-                                className="font-mono font-semibold hover:underline cursor-pointer"
-                                style={{ color: 'var(--brand-primary)' }}
-                              >
-                                v{item.current_version.version_number}
-                              </button>
-                              <div
-                                className="text-[11px] truncate max-w-[160px]"
-                                title={item.current_version.file_name}
-                                style={{ color: 'var(--text-muted)' }}
-                              >
-                                {item.current_version.file_name}
-                              </div>
-                            </div>
-                          ) : (
-                            <span style={{ color: 'var(--text-muted)' }}>—</span>
+                          {canUploadRole && (
+                            <button
+                              type="button"
+                              disabled={uploadDisabled}
+                              onClick={() => openUploadModal(item)}
+                              title={uploadTitle}
+                              aria-label={uploadTitle}
+                              className="inline-flex items-center justify-center h-8 w-8 rounded-md text-white disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed transition-opacity hover:opacity-90"
+                              style={{ backgroundColor: 'var(--brand-primary)' }}
+                            >
+                              <UploadIcon className="w-4 h-4" />
+                            </button>
                           )}
-                        </td>
-                        <td className="py-3 px-3">
-                          <SeveritySummaryPills counts={item.open_findings} />
-                        </td>
-                        <td className="py-3 px-3 text-right">
-                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                            {item.latest_analysis_id && item.status !== 'analysing' && (
-                              <Link
-                                href={`/analyses/${item.latest_analysis_id}`}
-                                className="rounded border px-2.5 py-1 text-[11px] font-semibold"
-                                style={{
-                                  backgroundColor: 'var(--brand-soft)',
-                                  borderColor: 'var(--brand-tint)',
-                                  color: 'var(--brand-primary)',
-                                }}
-                              >
-                                {item.status === 'analysis_failed' ? 'View Error' : 'View Results'}
-                              </Link>
-                            )}
-                            {canUploadRole &&
-                              item.current_version &&
-                              !isArchived &&
-                              item.status !== 'in_review' && (
-                                <button
-                                  type="button"
-                                  disabled={
-                                    item.status === 'analysing' ||
-                                    startingAnalysisItemId === item.id
-                                  }
-                                  onClick={() => void handleRunAnalysis(item)}
-                                  className="rounded border px-2.5 py-1 text-[11px] font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                                  style={
-                                    item.status === 'analysis_failed'
-                                      ? {
-                                          backgroundColor: 'var(--crit-bg)',
-                                          borderColor: 'var(--crit-bd)',
-                                          color: 'var(--crit-text)',
-                                        }
-                                      : {
-                                          backgroundColor: 'var(--surface)',
-                                          borderColor: 'var(--brand-primary)',
-                                          color: 'var(--brand-primary)',
-                                        }
-                                  }
-                                >
-                                  {item.status === 'analysing'
-                                    ? 'Analysing...'
-                                    : startingAnalysisItemId === item.id
-                                    ? 'Starting...'
-                                    : item.status === 'analysis_failed'
-                                    ? 'Retry Analysis'
-                                    : item.latest_analysis_id
-                                    ? 'Re-run'
-                                    : 'Run Analysis'}
-                                </button>
-                              )}
-                            {item.current_version && (
-                              <button
-                                type="button"
-                                onClick={() => void openPdfViewer(item)}
-                                className="rounded border px-2.5 py-1 text-[11px] font-medium cursor-pointer"
-                                style={{
-                                  backgroundColor: 'var(--surface)',
-                                  borderColor: 'var(--border-strong)',
-                                }}
-                              >
-                                View PDF
-                              </button>
-                            )}
-                            {canUploadRole && (
-                              <button
-                                type="button"
-                                disabled={uploadDisabled}
-                                onClick={() => openUploadModal(item)}
-                                title={
-                                  item.status === 'in_review'
-                                    ? 'Upload is locked while the item is in review'
-                                    : isArchived
-                                    ? 'Archived applications are read-only'
-                                    : undefined
-                                }
-                                className="rounded px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
-                                style={{ backgroundColor: 'var(--brand-primary)' }}
-                              >
-                                {item.current_version
-                                  ? `Upload v${item.current_version.version_number + 1}`
-                                  : 'Upload PDF'}
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
-            <Pagination
-              page={safeChecklistPage}
-              pageSize={checklistPageSize}
-              total={sortedItems.length}
-              onPageChange={setChecklistPage}
-              onPageSizeChange={(nextSize) => {
-                setChecklistPageSize(nextSize);
-                setChecklistPage(1);
-              }}
-              itemLabel="checklist items"
-            />
-          </section>
+          <Pagination
+            page={safeChecklistPage}
+            pageSize={checklistPageSize}
+            total={sortedItems.length}
+            onPageChange={setChecklistPage}
+            onPageSizeChange={(nextSize) => {
+              setChecklistPageSize(nextSize);
+              setChecklistPage(1);
+            }}
+            itemLabel="checklist items"
+          />
+        </section>
+      </div>
 
-          {/* Recent Activity (from ApplicationDetail.recent_activity, max 20 entries) */}
-          <aside
-            className="xl:col-span-3 rounded-lg border overflow-hidden"
-            style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+      {/* Recent Activity Popup Modal (scroll-loaded over ApplicationDetail.recent_activity) */}
+      {showActivityModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="activity-modal-title"
+            className="w-full max-w-2xl rounded-lg border shadow-xl overflow-hidden flex flex-col max-h-[80vh]"
+            style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border-strong)' }}
           >
             <div
-              className="px-4 py-3 border-b flex items-center justify-between"
-              style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
+              className="px-5 py-3.5 border-b flex items-center justify-between shrink-0"
+              style={{ borderColor: 'var(--border)' }}
             >
-              <h3 className="text-sm font-bold">Recent Activity</h3>
-              <span className="text-[11px] font-mono" style={{ color: 'var(--text-muted)' }}>
-                {app.recent_activity.length}
-              </span>
-            </div>
-
-            <div className="p-4">
-              {app.recent_activity.length === 0 ? (
-                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  No activity recorded yet.
-                </p>
-              ) : (
-                <ul className="space-y-3 text-xs">
-                  {pagedActivities.map((act, idx) => (
-                    <li
-                      key={`${act.at}-${idx}`}
-                      className="pb-2.5 border-b last:border-b-0 last:pb-0"
-                      style={{ borderColor: 'var(--border)' }}
-                    >
-                      <div className="font-medium">
-                        {act.actor?.full_name || 'System'}
-                      </div>
-                      <div className="mt-0.5" style={{ color: 'var(--text-2)' }}>
-                        {formatActivityAction(act.action)}
-                      </div>
-                      <div className="text-[11px] mt-0.5 font-mono" style={{ color: 'var(--text-muted)' }}>
-                        {formatUtcDateTime(act.at)}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            {app.recent_activity.length > ACTIVITY_PAGE_SIZE && (
-              <div
-                className="px-4 py-2.5 border-t flex items-center justify-between text-[11px]"
-                style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
-              >
-                <span style={{ color: 'var(--text-2)' }}>
-                  Page {safeActivityPage} of {activityTotalPages}
+              <div className="flex items-center gap-2">
+                <h3 id="activity-modal-title" className="text-sm font-bold">
+                  Recent Activity
+                </h3>
+                <span
+                  className="rounded-full px-2 py-0.5 text-[11px] font-mono font-semibold"
+                  style={{
+                    backgroundColor: 'var(--surface-2)',
+                    color: 'var(--text-2)',
+                  }}
+                >
+                  {app.recent_activity.length}
                 </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={safeActivityPage <= 1}
-                    onClick={() => setActivityPage((p) => Math.max(1, p - 1))}
-                    className="rounded border px-2 py-0.5 disabled:opacity-45 cursor-pointer"
-                    style={{
-                      backgroundColor: 'var(--surface)',
-                      borderColor: 'var(--border-strong)',
-                    }}
-                  >
-                    Prev
-                  </button>
-                  <button
-                    type="button"
-                    disabled={safeActivityPage >= activityTotalPages}
-                    onClick={() => setActivityPage((p) => p + 1)}
-                    className="rounded border px-2 py-0.5 disabled:opacity-45 cursor-pointer"
-                    style={{
-                      backgroundColor: 'var(--surface)',
-                      borderColor: 'var(--border-strong)',
-                    }}
-                  >
-                    Next
-                  </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowActivityModal(false)}
+                aria-label="Close recent activity"
+                className="p-1 cursor-pointer"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                <XIcon className="w-4 h-4" />
+              </button>
+            </div>
+
+            {app.recent_activity.length === 0 ? (
+              <div className="p-8 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
+                No activity recorded yet.
+              </div>
+            ) : (
+              <div
+                onScroll={handleActivityScroll}
+                className="overflow-y-auto max-h-[340px]"
+              >
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead className="sticky top-0 z-10">
+                    <tr
+                      className="border-b"
+                      style={{
+                        backgroundColor: 'var(--surface-2)',
+                        borderColor: 'var(--border)',
+                        color: 'var(--text-2)',
+                      }}
+                    >
+                      <th className="py-2.5 px-4 font-semibold">User</th>
+                      <th className="py-2.5 px-4 font-semibold">Activity</th>
+                      <th className="py-2.5 px-4 font-semibold text-right">Time (UTC)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y" style={{ borderColor: 'var(--border)' }}>
+                    {visibleActivities.map((act, idx) => (
+                      <tr key={`${act.at}-${idx}`}>
+                        <td className="py-3 px-4 font-medium whitespace-nowrap">
+                          {act.actor?.full_name || 'System'}
+                        </td>
+                        <td className="py-3 px-4" style={{ color: 'var(--text-2)' }}>
+                          {formatActivityAction(act.action)}
+                        </td>
+                        <td
+                          className="py-3 px-4 font-mono text-[11px] text-right whitespace-nowrap"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          {formatUtcDateTime(act.at)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+
+                <div
+                  className="px-4 py-2.5 border-t text-center text-[11px]"
+                  style={{
+                    backgroundColor: 'var(--surface-2)',
+                    borderColor: 'var(--border)',
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  {loadingMoreActivity
+                    ? 'Loading more activity...'
+                    : hasMoreActivities
+                    ? `Showing ${visibleActivities.length} of ${app.recent_activity.length} — scroll down to load more`
+                    : `Showing all ${app.recent_activity.length} recent activities`}
                 </div>
               </div>
             )}
-          </aside>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Guidance Modal */}
       {guidanceItem && (

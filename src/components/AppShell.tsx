@@ -4,7 +4,6 @@ import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
-import { ROLE_LABELS } from '@/types/api';
 
 export function AppShell({
   title,
@@ -57,6 +56,13 @@ export function AppShell({
           borderColor: 'var(--brand-tint)',
         }
       : { color: 'var(--rail-text)' };
+
+  const initials = user.full_name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('') || user.email[0]?.toUpperCase() || 'U';
 
   return (
     <div
@@ -130,24 +136,59 @@ export function AppShell({
         </div>
 
         <div
-          className="rounded-lg border p-3 text-xs space-y-1 shrink-0"
-          style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
+          className="rounded-xl border p-3.5 text-xs space-y-3 shrink-0 shadow-xs"
+          style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
         >
-          <div className="font-semibold truncate">{user.full_name}</div>
-          <div className="truncate" style={{ color: 'var(--text-muted)' }}>
-            {user.email}
-          </div>
-          <div className="pt-1">
-            <span
-              className="inline-block rounded-full px-2 py-0.5 text-[10.5px] font-semibold border"
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              className="h-9 w-9 rounded-full shrink-0 flex items-center justify-center text-xs font-bold border"
               style={{
                 backgroundColor: 'var(--brand-soft)',
                 color: 'var(--brand-primary)',
                 borderColor: 'var(--brand-tint)',
               }}
+              aria-hidden="true"
             >
-              {ROLE_LABELS[user.role]}
-            </span>
+              {initials}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="font-semibold text-[13px] truncate" style={{ color: 'var(--text)' }}>
+                {user.full_name}
+              </div>
+              <div className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+                {user.email}
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-2.5 border-t" style={{ borderColor: 'var(--border)' }}>
+            <button
+              type="button"
+              onClick={() => void logout('signed_out')}
+              className="w-full flex items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors hover:bg-slate-50"
+              style={{
+                backgroundColor: 'var(--surface-2)',
+                borderColor: 'var(--border-strong)',
+                color: 'var(--text-2)',
+              }}
+            >
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+              <span>Sign out</span>
+            </button>
           </div>
         </div>
       </aside>
@@ -160,21 +201,7 @@ export function AppShell({
         >
           <h1 className="text-base font-semibold tracking-tight truncate">{title}</h1>
 
-          <div className="flex items-center gap-3">
-            {actions}
-            <button
-              type="button"
-              onClick={() => void logout('signed_out')}
-              className="rounded-md border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors"
-              style={{
-                backgroundColor: 'var(--surface)',
-                borderColor: 'var(--border-strong)',
-                color: 'var(--text)',
-              }}
-            >
-              Sign out
-            </button>
-          </div>
+          {actions && <div className="flex items-center gap-3">{actions}</div>}
         </header>
 
         <main className="flex-1 overflow-y-auto p-6">

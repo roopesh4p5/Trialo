@@ -216,12 +216,6 @@ export default function SettingsPage() {
               </dd>
             </div>
             <div className="py-2.5 flex items-center justify-between gap-4">
-              <dt style={{ color: 'var(--text-muted)' }}>User ID</dt>
-              <dd className="font-mono text-[11px]" style={{ color: 'var(--text-2)' }}>
-                {user?.id}
-              </dd>
-            </div>
-            <div className="py-2.5 flex items-center justify-between gap-4">
               <dt style={{ color: 'var(--text-muted)' }}>Member since</dt>
               <dd className="font-mono text-[11px]" style={{ color: 'var(--text-2)' }}>
                 {user?.created_at ? new Date(user.created_at).toLocaleDateString() : '—'}

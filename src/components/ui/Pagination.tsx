@@ -65,7 +65,7 @@ export function Pagination({
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
               aria-label="Rows per page"
-              className="rounded border px-2 py-1 text-xs"
+              className="rounded border pl-2.5 pr-8 py-1 text-xs"
               style={{
                 backgroundColor: 'var(--surface)',
                 borderColor: 'var(--border-strong)',
